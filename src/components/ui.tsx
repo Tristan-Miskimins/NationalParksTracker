@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { posterDataUrl } from '../lib/poster';
-import { PARK_BY_ID } from '../data/parks';
+import { placeById } from '../data/places';
 
 /* ---------------- icons ---------------- */
 const I = (d: ReactNode) => (p: { size?: number }) => (
@@ -12,6 +12,7 @@ export const Icon = {
   list: I(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>),
   passport: I(<><rect x="5" y="2.5" width="14" height="19" rx="2" /><circle cx="12" cy="10" r="3.5" /><path d="M9 16.5h6" /></>),
   compass: I(<><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" /></>),
+  tree: I(<><path d="M12 3 6.5 10.5H9L5 17h14l-4-6.5h2.5L12 3Z" /><path d="M12 17v4" /></>),
   user: I(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>),
   back: I(<path d="M15 5 8 12l7 7" />),
   share: I(<><path d="M12 15V3M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></>),
@@ -45,7 +46,7 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
 /* ---------------- park imagery ---------------- */
 /** Cover photo for a park: chosen cover on the latest visit, else latest photo, else the generated poster. */
 export function useParkCover(parkId: string) {
-  const { visitsByPark, photos } = useStore();
+  const { visitsByPark, allPhotos: photos } = useStore();
   return useMemo(() => {
     const vs = visitsByPark[parkId] || [];
     const byId = Object.fromEntries(photos.map((p) => [p.id, p]));
@@ -62,7 +63,7 @@ export function ParkThumb({ parkId, full }: { parkId: string; full?: boolean }) 
     setSrc(undefined);
     if (full && cover) getPhoto(cover.id).then((d) => d && setSrc(d));
   }, [cover?.id, full]);
-  const park = PARK_BY_ID[parkId];
+  const park = placeById(parkId)!;
   const poster = useMemo(() => posterDataUrl(park, full ? 800 : 200, full ? 600 : 200), [parkId, full]);
   return <img src={src || cover?.thumb || poster} alt={park.name} className={cover ? '' : 'poster'} loading="lazy" />;
 }
@@ -118,4 +119,10 @@ export function fmtRange(a: string, b?: string) {
     return `${fmtDate(a, { month: 'short', day: 'numeric' })} – ${fmtDate(b)}`;
   }
   return `${fmtDate(a)} – ${fmtDate(b)}`;
+}
+
+export function fmtAcres(a: number) {
+  if (a >= 1e6) return `${(a / 1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${Math.round(a / 1e3)}K`;
+  return String(a);
 }

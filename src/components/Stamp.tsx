@@ -1,4 +1,4 @@
-import type { Park, Terrain } from '../data/parks';
+import type { Place, Terrain } from '../data/parks';
 
 const INKS = ['#e0743a', '#6fb3a8', '#a7c78f', '#86a8dd', '#d690b4', '#e8b84a', '#e85d4a'];
 
@@ -30,7 +30,7 @@ export function Glyph({ terrain, color }: { terrain: Terrain; color: string }) {
 }
 
 interface Props {
-  park: Park;
+  park: Place;
   date?: string; // YYYY-MM-DD of first visit; absent = not collected
   size?: number;
   className?: string;
@@ -47,7 +47,7 @@ export default function Stamp({ park, date, size = 140, className }: Props) {
   const name = park.name.toUpperCase();
   const dateTxt = date ? new Date(date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() : '— — —';
   const id = `arc-${park.id}`;
-  const fs = name.length > 22 ? 6.6 : name.length > 18 ? 8.2 : name.length > 12 ? 9.5 : 11;
+  const fs = name.length > 26 ? 4.4 : name.length > 22 ? 6.6 : name.length > 18 ? 8.2 : name.length > 12 ? 9.5 : 11;
 
   return (
     <svg viewBox="-60 -60 120 120" width={size} height={size} className={`stamp ${collected ? 'stamp-on' : 'stamp-off'} ${className || ''}`}
@@ -74,7 +74,7 @@ export default function Stamp({ park, date, size = 140, className }: Props) {
           ) : (
             <text y={-26} fontSize={fs} fontWeight={600} textAnchor="middle">{name}</text>
           )}
-          <text y={shape === 0 ? 26 : 24} fontSize="6.2" textAnchor="middle" letterSpacing="0.2em">NATIONAL PARK</text>
+          <text y={shape === 0 ? 26 : 24} fontSize="6.2" textAnchor="middle" letterSpacing="0.2em">{park.kind === 'forest' ? 'NATIONAL FOREST' : 'NATIONAL PARK'}</text>
           <text y={shape === 0 ? 36 : 34} fontSize="7" textAnchor="middle" fontWeight={600}>{dateTxt}</text>
         </g>
         <g transform="translate(0,2)"><Glyph terrain={park.terrain[0]} color={color} /></g>

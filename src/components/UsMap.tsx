@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { PARKS, type Park } from '../data/parks';
-import { INSETS, MAP_H, MAP_W, borderPath, nationPath, projectPark, starPath, statePaths } from '../lib/geo';
+import { PARKS, type Place } from '../data/parks';
+import { FOREST_INSETS, INSETS, MAP_H, MAP_W, borderPath, nationPath, projectPark, starPath, statePaths } from '../lib/geo';
 
 interface Props {
   visited: Set<string>;
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
-  route?: Park[];          // ordered parks to connect
+  places?: Place[];        // what to plot; defaults to the national parks
+  route?: Place[];          // ordered parks to connect
   wish?: Set<string>;      // parks on this year's wishlist
   highlight?: Set<string>; // if set, only these parks are emphasized
   interactive?: boolean;
@@ -18,13 +19,15 @@ interface Props {
 const STAR_OUT = starPath(12);
 const STAR_SM = starPath(9);
 
-export default function UsMap({ visited, selectedId, onSelect, route, wish, highlight, interactive = true, showUnvisited = true, id, className }: Props) {
+export default function UsMap({ places = PARKS, visited, selectedId, onSelect, route, wish, highlight, interactive = true, showUnvisited = true, id, className }: Props) {
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ dist: number; k: number; moved: boolean } | null>(null);
 
-  const pts = useMemo(() => Object.fromEntries(PARKS.map((p) => [p.id, projectPark(p)])), []);
+  const pts = useMemo(() => Object.fromEntries(places.map((p) => [p.id, projectPark(p)])), [places]);
+  const forests = places[0]?.kind === 'forest';
+  const insets = forests ? FOREST_INSETS : INSETS;
   const routeD = route && route.length > 1 ? 'M' + route.map((p) => pts[p.id].join(',')).join('L') : '';
 
   // ---- pan / pinch zoom -------------------------------------------------
@@ -83,7 +86,7 @@ export default function UsMap({ visited, selectedId, onSelect, route, wish, high
     onSelect?.(pid);
   };
 
-  const s = 1 / Math.sqrt(t.k); // stars shrink a bit as you zoom in so clusters separate
+  const s = (forests ? 0.8 : 1) / Math.sqrt(t.k); // stars shrink a bit as you zoom in so clusters separate
 
   return (
     <div className={`map-wrap ${className || ''}`}>
@@ -127,7 +130,7 @@ export default function UsMap({ visited, selectedId, onSelect, route, wish, high
           <path d={borderPath} fill="none" stroke="var(--map-border)" strokeWidth={0.7 / t.k} />
           <path d={nationPath} fill="none" stroke="var(--map-coast)" strokeWidth={1.2 / t.k} />
 
-          {INSETS.map((i) => (
+          {insets.map((i) => (
             <g key={i.id}>
               <rect x={i.x} y={i.y} width={i.w} height={i.h} rx={6} fill="none" stroke="var(--map-border)" strokeDasharray="3 3" strokeWidth={0.8 / t.k} />
               <text x={i.x + 6} y={i.y + 12} className="inset-label">{i.label}</text>
@@ -140,7 +143,7 @@ export default function UsMap({ visited, selectedId, onSelect, route, wish, high
               strokeLinejoin="round" strokeLinecap="round" pathLength={1} />
           )}
 
-          {PARKS.map((p) => {
+          {places.map((p) => {
             const [x, y] = pts[p.id];
             const isV = visited.has(p.id);
             const dim = highlight && !highlight.has(p.id);
@@ -156,7 +159,7 @@ export default function UsMap({ visited, selectedId, onSelect, route, wish, high
                 <path d={isV ? STAR_OUT : STAR_SM}
                   fill={isV ? 'var(--gold)' : 'var(--map-star-empty)'}
                   stroke={isV ? 'var(--gold-deep)' : isWish ? 'var(--rust)' : 'var(--cream-dim)'}
-                  strokeWidth={isV ? 1 : isWish ? 1.8 : 1.2} strokeLinejoin="round" />
+                  strokeWidth={isV ? 1 : isWish ? 1.8 : forests ? 1.6 : 1.2} strokeLinejoin="round" />
                 {sel && <circle r={17} fill="none" stroke="var(--cream)" strokeWidth={1} strokeDasharray="2 2" />}
               </g>
             );

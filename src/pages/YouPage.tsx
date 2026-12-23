@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { PARK_BY_ID } from '../data/parks';
+import { placeById } from '../data/places';
 import { DEFAULT_CATEGORIES } from '../data/constants';
 import { useStore, migrateLocalToCloud } from '../lib/store';
 import { firebase, getFirebaseConfig, saveFirebaseConfig } from '../lib/firebase';
@@ -41,7 +42,7 @@ export function YouPage() {
       </div>
       <div className="list" style={{ marginTop: 18 }}>
         <Link to="/you/year" className="park-row"><div className="thumb" style={{ display: 'grid', placeItems: 'center', fontSize: 26 }}>🎞️</div><div className="grow"><div className="name">Year in review</div><div className="small muted">Your parks, stats and favorites by year</div></div><span className="muted">›</span></Link>
-        <Link to="/you/gallery" className="park-row"><div className="thumb" style={{ display: 'grid', placeItems: 'center', fontSize: 26 }}>🖼️</div><div className="grow"><div className="name">Gallery</div><div className="small muted">Every photo from every park</div></div><span className="muted">›</span></Link>
+        <Link to="/you/gallery" className="park-row"><div className="thumb" style={{ display: 'grid', placeItems: 'center', fontSize: 26 }}>🖼️</div><div className="grow"><div className="name">Gallery</div><div className="small muted">Every photo from every park and forest</div></div><span className="muted">›</span></Link>
         <Link to="/parks?tab=rank" className="park-row"><div className="thumb" style={{ display: 'grid', placeItems: 'center', fontSize: 26 }}>🏅</div><div className="grow"><div className="name">Rankings</div><div className="small muted">Your parks, best to worst, by any category</div></div><span className="muted">›</span></Link>
         <Link to="/you/settings" className="park-row"><div className="thumb" style={{ display: 'grid', placeItems: 'center', fontSize: 26 }}>⚙️</div><div className="grow"><div className="name">Settings</div><div className="small muted">Account, park pass, categories, data</div></div><span className="muted">›</span></Link>
       </div>
@@ -138,21 +139,21 @@ export function GalleryPage() {
   const nav = useNavigate();
   const [park, setPark] = useState('');
   const [open, setOpen] = useState<PhotoMeta | null>(null);
-  const visitById = Object.fromEntries(s.visits.map((v) => [v.id, v]));
-  const photos = s.photos.filter((p) => !park || p.parkId === park)
+  const visitById = Object.fromEntries([...s.visits, ...s.forestVisits].map((v) => [v.id, v]));
+  const photos = s.allPhotos.filter((p) => !park || p.parkId === park)
     .sort((a, b) => (visitById[b.visitId]?.start || '').localeCompare(visitById[a.visitId]?.start || '') || b.createdAt - a.createdAt);
-  const parksWithPhotos = [...new Set(s.photos.map((p) => p.parkId))];
+  const parksWithPhotos = [...new Set(s.allPhotos.map((p) => p.parkId))];
   return (
     <div className="page">
       <div className="row" style={{ marginBottom: 14 }}>
         <button className="icon-btn" aria-label="Back" onClick={() => nav(-1)}><Icon.back size={18} /></button>
         <h1 className="grow">Gallery</h1>
-        <span className="pill">{s.photos.length} photos</span>
+        <span className="pill">{s.allPhotos.length} photos</span>
       </div>
       {parksWithPhotos.length > 1 && (
         <div className="chips" style={{ marginBottom: 12 }}>
-          <button className={`chip ${park === '' ? 'on' : ''}`} onClick={() => setPark('')}>All parks</button>
-          {parksWithPhotos.map((id) => <button key={id} className={`chip ${park === id ? 'on' : ''}`} onClick={() => setPark(id)}>{PARK_BY_ID[id].name}</button>)}
+          <button className={`chip ${park === '' ? 'on' : ''}`} onClick={() => setPark('')}>All</button>
+          {parksWithPhotos.map((id) => <button key={id} className={`chip ${park === id ? 'on' : ''}`} onClick={() => setPark(id)}>{placeById(id)?.name}</button>)}
         </div>
       )}
       {photos.length === 0 ? <div className="empty"><div className="big">📷</div>Add photos when you log a visit and they’ll show up here.</div> : (
@@ -160,7 +161,7 @@ export function GalleryPage() {
           {photos.map((p) => (
             <figure key={p.id} onClick={() => setOpen(p)}>
               <img src={p.thumb} alt="" loading="lazy" />
-              <figcaption>{PARK_BY_ID[p.parkId].name}</figcaption>
+              <figcaption>{placeById(p.parkId)?.name}</figcaption>
             </figure>
           ))}
         </div>
@@ -183,17 +184,19 @@ export function SettingsPage() {
   const cfgFromEnv = !!import.meta.env.VITE_FIREBASE_API_KEY;
 
   const exportJson = async () => {
-    const photos = await Promise.all(s.photos.map(async (p) => ({ ...p, full: await s.getPhoto(p.id) })));
-    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), visits: s.visits, photos, settings: s.settings, wishlist: s.wishlist }, null, 1)], { type: 'application/json' });
+    const withFull = (list: PhotoMeta[]) => Promise.all(list.map(async (p) => ({ ...p, full: await s.getPhoto(p.id) })));
+    const [photos, forestPhotos] = await Promise.all([withFull(s.photos), withFull(s.forestPhotos)]);
+    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), visits: s.visits, photos, forestVisits: s.forestVisits, forestPhotos, settings: s.settings, wishlist: s.wishlist }, null, 1)], { type: 'application/json' });
     download(blob, `park-passport-backup-${new Date().toISOString().slice(0, 10)}.json`);
   };
   const exportCsv = () => {
     const cats = s.categories;
     const esc = (x: any) => `"${String(x ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Park', 'State', 'Arrived', 'Left', 'Season', 'Overall', ...cats.map((c) => c.label), 'Would return', 'Companions', 'Weather', 'Wildlife', 'Review']];
-    for (const v of [...s.visits].sort((a, b) => a.start.localeCompare(b.start))) {
+    const rows = [['Name', 'Type', 'State', 'Arrived', 'Left', 'Season', 'Overall', ...cats.map((c) => c.label), 'Would return', 'Companions', 'Weather', 'Wildlife', 'Review']];
+    for (const v of [...s.visits, ...s.forestVisits].sort((a, b) => a.start.localeCompare(b.start))) {
       const vals = Object.values(v.ratings || {});
-      rows.push([PARK_BY_ID[v.parkId].name, PARK_BY_ID[v.parkId].states.join('/'), v.start, v.end, v.season,
+      const place = placeById(v.parkId)!;
+      rows.push([place.name, place.kind === 'forest' ? 'National forest' : 'National park', place.states.join('/'), v.start, v.end, v.season,
         vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '', ...cats.map((c) => String(v.ratings?.[c.id] ?? '')),
         v.wouldReturn, (v.companions || []).join('; '), (v.weather || []).join('; '), (v.wildlife || []).join('; '), v.review]);
     }
@@ -203,11 +206,12 @@ export function SettingsPage() {
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      for (const v of data.visits || []) await s.saveVisit(v);
-      for (const p of data.photos || []) { const { full, ...meta } = p; if (full) await s.addPhoto(meta, full); }
+      const visits = [...(data.visits || []), ...(data.forestVisits || [])];
+      for (const v of visits) await s.saveVisit(v);
+      for (const p of [...(data.photos || []), ...(data.forestPhotos || [])]) { const { full, ...meta } = p; if (full) await s.addPhoto(meta, full); }
       if (data.settings) await s.updateSettings(data.settings);
       if (data.wishlist) await s.setWishlist(data.wishlist);
-      toast(`Imported ${data.visits?.length || 0} visits`);
+      toast(`Imported ${visits.length} visits`);
     } catch {
       toast('That file isn’t a Park Passport backup');
     }

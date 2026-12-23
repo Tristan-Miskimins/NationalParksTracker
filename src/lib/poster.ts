@@ -1,4 +1,4 @@
-import { REGION_COLORS, type Park } from '../data/parks';
+import { REGION_COLORS, type Place } from '../data/parks';
 import { hash } from '../components/Stamp';
 
 /** Seeded PRNG so each park always gets the same poster. */
@@ -50,7 +50,7 @@ function ridge(kind: Layer, w: number, base: number, amp: number, r: () => numbe
   return d + ` L${w},${base} L${w},9999 L0,9999 Z`;
 }
 
-function layersFor(p: Park): Layer[] {
+function layersFor(p: Place): Layer[] {
   const t = p.terrain;
   if (t.includes('volcano')) return ['cone', 'hills', t.includes('coast') ? 'waves' : 'trees'];
   if (t.includes('canyon') && t.includes('desert')) return ['mesa', 'mesa', 'dunes'];
@@ -64,7 +64,7 @@ function layersFor(p: Park): Layer[] {
 }
 
 /** A WPA-poster-inspired landscape as an SVG string (no text, so it rasterizes cleanly anywhere). */
-export function posterSvg(p: Park, w = 600, h = 400): string {
+export function posterSvg(p: Place, w = 600, h = 400): string {
   const c = REGION_COLORS[p.region];
   const r = rng(hash(p.id));
   const layers = layersFor(p);
@@ -96,4 +96,4 @@ export function posterSvg(p: Park, w = 600, h = 400): string {
 </svg>`;
 }
 
-export const posterDataUrl = (p: Park, w?: number, h?: number) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(posterSvg(p, w, h));
+export const posterDataUrl = (p: Place, w?: number, h?: number) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(posterSvg(p, w, h));

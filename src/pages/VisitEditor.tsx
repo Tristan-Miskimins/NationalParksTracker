@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PARK_BY_ID } from '../data/parks';
+import { FORESTS, isForestId } from '../data/forests';
+import { PARKS } from '../data/parks';
+import { placeById, placePath } from '../data/places';
 import { CATEGORY_HINTS, SEASONS, WEATHER, WILDLIFE, WOULD_RETURN, seasonFor } from '../data/constants';
 import { uid, useStore, visitScore } from '../lib/store';
 import { makeFull, makeThumb } from '../lib/images';
@@ -14,11 +16,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function VisitEditor() {
   const { id = '', vid } = useParams();
-  const park = PARK_BY_ID[id];
+  const park = placeById(id);
+  const forest = isForestId(id);
   const s = useStore();
+  const visitedIds = forest ? s.visitedForestIds : s.visitedIds;
   const nav = useNavigate();
   const toast = useToast();
-  const existing = vid ? s.visits.find((v) => v.id === vid) : undefined;
+  const existing = vid ? s.visitsByPark[id]?.find((v) => v.id === vid) : undefined;
 
   const [v, setV] = useState<Visit>(() => existing ? { ...existing } : {
     id: uid(), parkId: id, start: today(), end: today(), ratings: {}, review: '', wouldReturn: '',
@@ -36,14 +40,14 @@ export default function VisitEditor() {
   const set = <K extends keyof Visit>(k: K, val: Visit[K]) => setV((o) => ({ ...o, [k]: val }));
   const score = visitScore(v);
 
-  const companionSugg = useMemo(() => [...new Set(s.visits.flatMap((x) => x.companions || []))], [s.visits]);
+  const companionSugg = useMemo(() => [...new Set([...s.visits, ...s.forestVisits].flatMap((x) => x.companions || []))], [s.visits, s.forestVisits]);
   const wildlifeOpts = useMemo(() => [...WILDLIFE, ...s.settings.customWildlife.map((w) => ({ id: w, label: w, icon: '🐾' }))], [s.settings.customWildlife]);
   const photos = [
-    ...s.photos.filter((p) => p.visitId === v.id && !removed.includes(p.id)),
+    ...s.allPhotos.filter((p) => p.visitId === v.id && !removed.includes(p.id)),
     ...pending.map((p) => p.meta),
   ];
 
-  if (!park) return <div className="page empty">Park not found.</div>;
+  if (!park) return <div className="page empty">Not found.</div>;
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -65,21 +69,22 @@ export default function VisitEditor() {
   const save = async () => {
     if (!v.start) return toast('Add the date you visited');
     setBusy(true);
-    const wasVisited = s.visitedIds.has(id) && !(existing && s.visitsByPark[id]?.length === 1 && s.visitsByPark[id][0].id === v.id);
+    const wasVisited = visitedIds.has(id) && !(existing && s.visitsByPark[id]?.length === 1 && s.visitsByPark[id][0].id === v.id);
     const before = s.visits.filter((x) => x.id !== v.id);
     const end = v.end && v.end >= v.start ? v.end : v.start;
     const final: Visit = { ...v, end, coverPhotoId: v.coverPhotoId && !removed.includes(v.coverPhotoId) ? v.coverPhotoId : photos[0]?.id };
     for (const pid of removed) await s.deletePhoto(pid);
     for (const p of pending) await s.addPhoto(p.meta, p.full);
     await s.saveVisit(final);
-    const badges = newlyEarned(existing ? s.visits : before, [...before, final]);
+    // Badges are for national parks only.
+    const badges = forest ? [] : newlyEarned(existing ? s.visits : before, [...before, final]);
     setBusy(false);
     if (!existing && !wasVisited) {
       setCelebrate({ badges });
     } else {
       if (badges.length) toast(`Badge unlocked: ${badges.map((b) => `${b.icon} ${b.name}`).join(', ')}`);
       else toast(existing ? 'Visit updated' : 'Visit logged');
-      nav(`/park/${id}`, { replace: true });
+      nav(placePath(id), { replace: true });
     }
   };
 
@@ -88,7 +93,7 @@ export default function VisitEditor() {
       <div className="row" style={{ marginBottom: 16 }}>
         <button className="icon-btn" aria-label="Back" onClick={() => nav(-1)}><Icon.back size={18} /></button>
         <div className="grow">
-          <div className="eyebrow">{existing ? 'Edit visit' : s.visitedIds.has(id) ? 'Log another visit' : 'Check it off'}</div>
+          <div className="eyebrow">{existing ? 'Edit visit' : visitedIds.has(id) ? 'Log another visit' : 'Check it off'}</div>
           <h2>{park.name}</h2>
         </div>
       </div>
@@ -159,7 +164,7 @@ export default function VisitEditor() {
 
       <div className="section">
         <h3>Review</h3>
-        <textarea className="textarea" placeholder="What made this park special? Best moment, tips for next time…" value={v.review} onChange={(e) => set('review', e.target.value)} />
+        <textarea className="textarea" placeholder={`What made this ${forest ? 'forest' : 'park'} special? Best moment, tips for next time…`} value={v.review} onChange={(e) => set('review', e.target.value)} />
       </div>
 
       <div className="section">
@@ -215,7 +220,7 @@ export default function VisitEditor() {
 
       <div className="sticky-save">
         <button className="btn primary block" style={{ padding: 15, fontSize: 16, boxShadow: '0 10px 30px rgba(0,0,0,.45)' }} disabled={busy || processing > 0} onClick={save}>
-          {busy ? 'Saving…' : processing ? 'Processing photos…' : existing ? 'Save changes' : s.visitedIds.has(id) ? 'Log visit' : '★ Stamp my passport'}
+          {busy ? 'Saving…' : processing ? 'Processing photos…' : existing ? 'Save changes' : visitedIds.has(id) ? 'Log visit' : '★ Stamp my passport'}
         </button>
       </div>
       {existing && (
@@ -228,14 +233,14 @@ export default function VisitEditor() {
           <p className="muted">This removes the ratings, review and {photos.length} photo{photos.length === 1 ? '' : 's'} for this visit. This can’t be undone.</p>
           <div className="row">
             <button className="btn grow" onClick={() => setConfirmDel(false)}>Cancel</button>
-            <button className="btn danger grow" onClick={async () => { await s.deleteVisit(v.id); toast('Visit deleted'); nav(`/park/${id}`, { replace: true }); }}>Delete</button>
+            <button className="btn danger grow" onClick={async () => { await s.deleteVisit(v.id); toast('Visit deleted'); nav(placePath(id), { replace: true }); }}>Delete</button>
           </div>
         </Modal>
       )}
       {addingCat && <AddCategory onClose={() => setAddingCat(false)} />}
       {celebrate && (
-        <Celebration park={park} date={v.start} count={new Set([...s.visitedIds, id]).size} badges={celebrate.badges}
-          onClose={() => nav(`/park/${id}`, { replace: true })} />
+        <Celebration park={park} date={v.start} count={new Set([...visitedIds, id]).size} total={forest ? FORESTS.length : PARKS.length} badges={celebrate.badges}
+          onClose={() => nav(placePath(id), { replace: true })} />
       )}
     </div>
   );
