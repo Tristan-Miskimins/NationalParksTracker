@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Stamp from './Stamp';
-import type { Park } from '../data/parks';
+import type { Place } from '../data/parks';
 import type { BadgeDef } from '../lib/stats';
 
 const COLORS = ['#f2b84b', '#e0743a', '#f3ead7', '#8fc1b5', '#e85d4a', '#ffd88a'];
@@ -71,14 +71,15 @@ function Fireworks() {
 }
 
 interface Props {
-  park: Park;
+  park: Place;
   date: string;
   count: number;
+  total: number;
   badges: BadgeDef[];
   onClose: () => void;
 }
 
-export default function Celebration({ park, date, count, badges, onClose }: Props) {
+export default function Celebration({ park, date, count, total, badges, onClose }: Props) {
   useEffect(() => { navigator.vibrate?.([30, 60, 30]); }, []);
   return (
     <div className="celebrate" onClick={onClose}>
@@ -87,8 +88,8 @@ export default function Celebration({ park, date, count, badges, onClose }: Prop
         <div className="eyebrow">New stamp collected</div>
         <div className="stamp-slam"><Stamp park={park} date={date} size={210} /></div>
         <h2 className="display">{park.name}</h2>
-        <div className="celebrate-count"><b>{count}</b> / 63 parks</div>
-        <div className="progress"><div style={{ width: `${(count / 63) * 100}%` }} /></div>
+        <div className="celebrate-count"><b>{count}</b> / {total} {park.kind === 'forest' ? 'forests' : 'parks'}</div>
+        <div className="progress"><div style={{ width: `${(count / total) * 100}%` }} /></div>
         {badges.length > 0 && (
           <div className="celebrate-badges">
             <div className="eyebrow">Badge{badges.length > 1 ? 's' : ''} unlocked</div>

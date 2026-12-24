@@ -1,7 +1,7 @@
 import { geoAlbersUsa, geoMercator, geoPath, type GeoProjection } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
 import us from 'us-atlas/states-10m.json';
-import type { Park } from '../data/parks';
+import type { Place } from '../data/parks';
 
 export const MAP_W = 975;
 export const MAP_H = 640;
@@ -31,16 +31,19 @@ export const INSETS: Inset[] = [
   makeInset('60', 'American Samoa', 372, 548, 92, 64, 12),
   makeInset('78', 'Virgin Islands', 868, 548, 92, 64, 14),
 ];
+/** The forest map swaps those for Puerto Rico (El Yunque). */
+export const FOREST_INSETS: Inset[] = [makeInset('72', 'Puerto Rico', 868, 548, 92, 64, 12)];
 
-export function projectPark(p: Park): [number, number] {
+export function projectPark(p: Place): [number, number] {
   if (p.states[0] === 'AS') return INSETS[0].proj([p.lon, p.lat]) as [number, number];
   if (p.states[0] === 'VI') return INSETS[1].proj([p.lon, p.lat]) as [number, number];
+  if (p.states[0] === 'PR') return FOREST_INSETS[0].proj([p.lon, p.lat]) as [number, number];
   const xy = albers([p.lon, p.lat]);
   return (xy as [number, number]) || [0, 0];
 }
 
 /** Great-circle distance in miles. */
-export function miles(a: Park, b: Park) {
+export function miles(a: Place, b: Place) {
   const R = 3958.8, rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
@@ -48,12 +51,12 @@ export function miles(a: Park, b: Park) {
 }
 
 /** Rough driving estimate: straight-line × 1.3 (roads wind). Islands/remote AK can't be driven. */
-export function driveEstimate(a: Park, b: Park) {
+export function driveEstimate(a: Place, b: Place) {
   return Math.round(miles(a, b) * 1.3);
 }
 
 /** Nearest-neighbour ordering starting from the first park, for a sensible trip route. */
-export function orderRoute(parks: Park[]): Park[] {
+export function orderRoute<T extends Place>(parks: T[]): T[] {
   if (parks.length < 3) return parks;
   const rest = parks.slice(1);
   const out = [parks[0]];

@@ -43,5 +43,5 @@ export interface Wishlist {
 export const DEFAULT_SETTINGS: Settings = { customCategories: [], customWildlife: [] };
 export const DEFAULT_WISHLIST: Wishlist = { years: {} };
 
-export type CollectionName = 'visits' | 'photos';
+export type CollectionName = 'visits' | 'photos' | 'forestVisits' | 'forestPhotos';
 export type DocName = 'settings' | 'wishlist';

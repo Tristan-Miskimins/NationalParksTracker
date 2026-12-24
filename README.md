@@ -13,6 +13,7 @@ A phone-first app for checking off all 63 U.S. national parks. It installs to yo
 | **Passport** | A unique ink stamp for every park (shape, colour and tilt are unique to each park). Checking off a new park triggers **fireworks** and a stamp-slam animation. |
 | **Badges** | 36 badges (Mighty 5, Last Frontier, Ring of Fire, Park Hopper, Bear Country, Stargazer, …) with progress bars and the date each was earned. |
 | **Parks** | Search/filter/sort all 63, plus a **Rankings** view by overall score or any single category. |
+| **Forests** | A separate checklist for the U.S. national forests: map, progress bar, search, state filter, and a page per forest with the same check-off, ratings, photos and share cards as parks. 130 entries cover all 154 official names, because paired forests (e.g. Apache–Sitgreaves) count once. Park counts, badges and year in review stay parks-only. |
 | **Park pages** | Your ratings breakdown, visit history, about/facts, best months to visit, top hikes, nearby parks, and **live NPS data**: alerts and closures, fees, hours, weather, campgrounds and things to do (cached for offline). |
 | **Plan** | **Wishlist per year** (ranked, with progress). **Trip planner**: pick a park and get nearby suggestions, an optimized route order, rough road miles and the months that suit every park on the trip. Also 11 classic combos. |
 | **Year in review** | Parks, new stamps, park days, states, species, average rating, favorite park, top companion, badges earned, plus a route map. |
@@ -81,6 +82,7 @@ It launches full-screen like a native app and works offline after the first load
 ```
 src/
   data/parks.ts         all 63 parks: coords, est. year, acres, best season, top hikes, NPS code
+  data/forests.ts       the national forests: coords, est. year, acres, what they're known for
   data/constants.ts     review categories, weather, wildlife, "would return" options
   lib/store.tsx         app state + actions (local or cloud backend)
   lib/backend.ts        on-device IndexedDB backend
@@ -94,4 +96,4 @@ src/
   pages/                Map, Parks, ParkDetail, VisitEditor, Passport, Plan, You/Year/Gallery/Settings
 ```
 
-Firestore layout: `users/{uid}/visits/{id}`, `users/{uid}/photos/{id}` (meta + thumbnail), `users/{uid}/photoData/{id}` (full image), `users/{uid}/meta/settings`, `users/{uid}/meta/wishlist`.
+Firestore layout: `users/{uid}/visits/{id}`, `users/{uid}/photos/{id}` (meta + thumbnail), `users/{uid}/photoData/{id}` (full image), `users/{uid}/forestVisits/{id}` and `users/{uid}/forestPhotos/{id}` (same shapes, for forests), `users/{uid}/meta/settings`, `users/{uid}/meta/wishlist`.

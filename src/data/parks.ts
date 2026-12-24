@@ -2,20 +2,25 @@ export type Region = 'alaska' | 'pacific' | 'southwest' | 'rockies' | 'heartland
 export type Terrain =
   | 'desert' | 'mountain' | 'coast' | 'cave' | 'volcano' | 'forest' | 'island' | 'arctic' | 'canyon' | 'lake' | 'dunes' | 'wetland' | 'urban';
 
-export interface Park {
+/** What parks and forests have in common: enough to map, stamp, review and share them. */
+export interface Place {
   id: string;          // our id (unique)
-  nps: string;         // NPS API parkCode
   name: string;
   states: string[];
   lat: number;
   lon: number;
-  est: number;         // year designated a national park
+  est: number;         // year designated
   acres: number;
   region: Region;
   terrain: Terrain[];
+  knownFor: string;
+  kind?: 'forest';     // absent = national park
+}
+
+export interface Park extends Place {
+  nps: string;         // NPS API parkCode
   best: string;        // human readable best season
   bestMonths: number[]; // 1-12
-  knownFor: string;
   hikes: string[];     // top hikes / must-dos
 }
 
@@ -98,5 +103,5 @@ export const REGION_COLORS: Record<Region, { sky: string; land: string; accent: 
 };
 
 export const STATE_NAMES: Record<string, string> = {
-  AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', FL: 'Florida', HI: 'Hawaii', ID: 'Idaho', IN: 'Indiana', KY: 'Kentucky', ME: 'Maine', MI: 'Michigan', MN: 'Minnesota', MO: 'Missouri', MT: 'Montana', NV: 'Nevada', NM: 'New Mexico', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OR: 'Oregon', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WY: 'Wyoming', AS: 'American Samoa', VI: 'U.S. Virgin Islands',
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', PR: 'Puerto Rico', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', AS: 'American Samoa', VI: 'U.S. Virgin Islands',
 };

@@ -1,23 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PARKS, PARK_BY_ID, STATE_NAMES } from '../data/parks';
-import { WEATHER, WILDLIFE, WOULD_RETURN } from '../data/constants';
-import { useStore, visitScore } from '../lib/store';
+import { useStore } from '../lib/store';
 import { driveEstimate, miles } from '../lib/geo';
 import StarRating, { fmtScore } from '../components/StarRating';
 import Stamp from '../components/Stamp';
 import ShareModal from '../components/ShareModal';
-import Lightbox from '../components/Lightbox';
-import { Icon, ParkThumb, fmtRange, useToast } from '../components/ui';
+import VisitHistory, { useCategoryScores } from '../components/VisitHistory';
+import { Icon, ParkThumb, fmtAcres, fmtRange, useToast } from '../components/ui';
 import { getAlerts, getCampgrounds, getParkInfo, getThingsToDo, npsKey, type NpsAlert, type NpsCampground, type NpsPark, type NpsThing } from '../lib/nps';
 import { parkCard } from '../lib/share';
-import type { PhotoMeta } from '../lib/types';
-
-function fmtAcres(a: number) {
-  if (a >= 1e6) return `${(a / 1e6).toFixed(1)}M`;
-  if (a >= 1e3) return `${Math.round(a / 1e3)}K`;
-  return String(a);
-}
 
 export default function ParkDetail() {
   const { id = '' } = useParams();
@@ -26,7 +18,7 @@ export default function ParkDetail() {
   const nav = useNavigate();
   const toast = useToast();
   const [sharing, setSharing] = useState(false);
-  const [lightbox, setLightbox] = useState<PhotoMeta | null>(null);
+  const catScores = useCategoryScores(id);
   const stampRef = useRef<HTMLDivElement>(null);
   if (!park) return <div className="page empty">Park not found.</div>;
 
@@ -35,10 +27,6 @@ export default function ParkDetail() {
   const year = String(new Date().getFullYear());
   const onWish = (s.wishlist.years[year] || []).includes(id);
   const photos = s.photos.filter((p) => p.parkId === id);
-
-  const catScores = s.categories
-    .map((c) => ({ cat: c, v: s.parkCategoryScore(id, c.id) }))
-    .filter((x): x is { cat: typeof x.cat; v: number } => x.v != null);
 
   const nearby = PARKS.filter((p) => p.id !== id).map((p) => ({ p, d: miles(park, p) })).sort((a, b) => a.d - b.d).slice(0, 4);
 
@@ -83,61 +71,7 @@ export default function ParkDetail() {
         </Link>
       </div>
 
-      {catScores.length > 0 && (
-        <div className="section">
-          <h3>Your ratings</h3>
-          <div className="card cat-bars">
-            {catScores.map(({ cat, v }) => (
-              <div key={cat.id} className="cat-bar">
-                <span>{cat.icon} {cat.label}</span>
-                <div className="bar"><div style={{ width: `${(v / 5) * 100}%` }} /></div>
-                <b>{fmtScore(v)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {visits.length > 0 && (
-        <div className="section">
-          <h3>Visits</h3>
-          <div className="list">
-            {[...visits].reverse().map((v) => {
-              const sc = visitScore(v);
-              const ret = WOULD_RETURN.find((w) => w.id === v.wouldReturn);
-              const vp = photos.filter((p) => p.visitId === v.id);
-              return (
-                <div key={v.id} className="visit-card">
-                  <div className="row between">
-                    <div>
-                      <div className="display" style={{ fontSize: 17 }}>{fmtRange(v.start, v.end)}</div>
-                      <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                        {v.season && <span className="pill">{v.season}</span>}
-                        {ret && <span className="pill rust">{ret.icon} {ret.label}</span>}
-                      </div>
-                    </div>
-                    <Link to={`/park/${id}/visit/${v.id}`} className="icon-btn" aria-label="Edit visit"><Icon.edit size={16} /></Link>
-                  </div>
-                  {sc != null && <div className="row" style={{ marginTop: 10, gap: 8 }}><StarRating value={sc} size={16} /><span className="small">{fmtScore(sc)}</span></div>}
-                  {v.review && <p className="prose" style={{ margin: '10px 0 0' }}>{v.review}</p>}
-                  {(v.weather?.length > 0 || v.wildlife?.length > 0 || v.companions?.length > 0) && (
-                    <div className="chips" style={{ marginTop: 10 }}>
-                      {v.weather?.map((w) => { const o = WEATHER.find((x) => x.id === w); return <span key={w} className="pill">{o?.icon} {o?.label || w}</span>; })}
-                      {v.wildlife?.map((w) => { const o = WILDLIFE.find((x) => x.id === w); return <span key={w} className="pill">{o?.icon || '🐾'} {o?.label || w}</span>; })}
-                      {v.companions?.map((c) => <span key={c} className="pill gold">👤 {c}</span>)}
-                    </div>
-                  )}
-                  {vp.length > 0 && (
-                    <div className="visit-photos">
-                      {vp.map((p) => <img key={p.id} src={p.thumb} alt="" onClick={() => setLightbox(p)} />)}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <VisitHistory placeId={id} />
 
       <div className="section">
         <h3>About</h3>
@@ -177,7 +111,6 @@ export default function ParkDetail() {
         </div>
       </div>
 
-      {lightbox && <Lightbox photo={lightbox} onClose={() => setLightbox(null)} />}
       {sharing && (
         <ShareModal name={`${park.id}-card`} title={park.name} onClose={() => setSharing(false)}
           build={async () => {

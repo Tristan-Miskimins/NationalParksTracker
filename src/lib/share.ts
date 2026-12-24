@@ -1,4 +1,4 @@
-import type { Park } from '../data/parks';
+import type { Place } from '../data/parks';
 import type { Category } from '../data/constants';
 import { posterDataUrl } from './poster';
 import { loadImage } from './images';
@@ -73,7 +73,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   return y;
 }
 
-function footer(ctx: CanvasRenderingContext2D, count: number) {
+function footer(ctx: CanvasRenderingContext2D, count: number, total = 63, noun = 'PARKS') {
   ctx.strokeStyle = C.line; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(72, H - 110); ctx.lineTo(W - 72, H - 110); ctx.stroke();
   ctx.fillStyle = C.dim;
@@ -82,7 +82,7 @@ function footer(ctx: CanvasRenderingContext2D, count: number) {
   ctx.textAlign = 'left';
   ctx.fillText('★  PARK PASSPORT', 72, H - 58);
   ctx.textAlign = 'right';
-  ctx.fillText(`${count} / 63 PARKS`, W - 72, H - 58);
+  ctx.fillText(`${count} / ${total} ${noun}`, W - 72, H - 58);
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'left';
 }
@@ -94,21 +94,23 @@ export async function svgElementToImage(svg: SVGSVGElement, w: number, h: number
   clone.setAttribute('width', String(w));
   clone.setAttribute('height', String(h));
   clone.style.transform = '';
+  clone.querySelectorAll('rect[filter]').forEach((n) => n.remove()); // grain overlay: solid black without its filter
   clone.querySelectorAll('[filter]').forEach((n) => n.removeAttribute('filter'));
   const cs = getComputedStyle(document.documentElement);
   let s = new XMLSerializer().serializeToString(clone);
-  s = s.replace(/var\((--[\w-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim() || '#888');
+  s = s.replace(/var\((--[\w-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim().replace(/"/g, "'") || '#888');
   return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s));
 }
 
 export interface ParkCardInput {
-  park: Park;
+  park: Place;
   photo?: string;
   score: number | null;
   ratings: { cat: Category; v: number }[];
   dates: string;
   review?: string;
   count: number;
+  total?: number; // defaults to the 63 parks
   stampSvg?: SVGSVGElement | null;
 }
 
@@ -173,18 +175,18 @@ export async function parkCard(i: ParkCardInput) {
     ctx.font = `italic 400 32px ${BODY}`;
     wrap(ctx, `“${i.review.trim()}”`, 72, y + 20, W - 144, 44, Math.max(1, Math.floor((H - 160 - y) / 44)));
   }
-  footer(ctx, i.count);
+  footer(ctx, i.count, i.total, i.park.kind === 'forest' ? 'FORESTS' : 'PARKS');
   grain(ctx);
   return c;
 }
 
-export async function progressCard(mapSvg: SVGSVGElement, count: number, subtitle: string) {
+export async function progressCard(mapSvg: SVGSVGElement, count: number, subtitle: string, total = 63, noun = 'PARKS') {
   await document.fonts.ready;
   const { c, ctx } = canvas();
   ctx.fillStyle = C.rust;
   ctx.font = `600 32px ${DISPLAY}`;
   ctx.letterSpacing = '10px';
-  ctx.fillText('MY NATIONAL PARKS', 72, 140);
+  ctx.fillText(`MY NATIONAL ${noun}`, 72, 140);
   ctx.letterSpacing = '0px';
   ctx.fillStyle = C.cream;
   ctx.font = `700 230px ${DISPLAY}`;
@@ -192,15 +194,15 @@ export async function progressCard(mapSvg: SVGSVGElement, count: number, subtitl
   const w = ctx.measureText(String(count)).width;
   ctx.fillStyle = C.dim;
   ctx.font = `500 80px ${DISPLAY}`;
-  ctx.fillText('/ 63', 60 + w + 20, 360);
+  ctx.fillText(`/ ${total}`, 60 + w + 20, 360);
   ctx.fillStyle = C.line; ctx.fillRect(72, 410, W - 144, 16);
-  ctx.fillStyle = C.gold; ctx.fillRect(72, 410, (W - 144) * (count / 63), 16);
+  ctx.fillStyle = C.gold; ctx.fillRect(72, 410, (W - 144) * (count / total), 16);
   ctx.fillStyle = C.dim;
   ctx.font = `500 32px ${BODY}`;
   ctx.fillText(subtitle, 72, 490);
   const map = await svgElementToImage(mapSvg, 975 * 2, 640 * 2);
   ctx.drawImage(map, 30, 540, W - 60, (W - 60) * (640 / 975));
-  footer(ctx, count);
+  footer(ctx, count, total, noun);
   grain(ctx);
   return c;
 }
